@@ -1112,7 +1112,12 @@ void UfoOpSem::execPhi(SymStore &s, const BasicBlock &bb,
 
 Expr UfoOpSem::ptrArith(SymStore &s, GetElementPtrInst &gep) {
   Value &base = *gep.getPointerOperand();
-  Expr res = lookup(s, base);
+  Value *root = base.stripPointerCasts();
+  Expr res =
+      (isa<Argument>(root) || isa<AllocaInst>(root) ||
+       isa<GlobalValue>(root) || isa<CallInst>(root))
+          ? mkTerm<expr::mpz_class>(0UL, m_efac)
+          : lookup(s, base);
   if (!res)
     return res;
 
