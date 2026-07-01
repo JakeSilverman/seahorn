@@ -892,9 +892,8 @@ struct OpSemVisitor : public InstVisitor<OpSemVisitor>, OpSemBase {
     if (!m_sem.isTracked(I))
       return;
 
-    // -- alloca always returns a non-zero address
-    Expr lhs = havoc(I);
-    side(mk<GT>(lhs, zeroE));
+    // AMA experiments flatten stack object addresses to object-local offsets.
+    write(I, zeroE);
   }
 
   // TODO: which is the right place to put these functions? I also need them in
@@ -907,17 +906,6 @@ struct OpSemVisitor : public InstVisitor<OpSemVisitor>, OpSemBase {
   }
 
   void visitLoadInst(LoadInst &I) {
-    if (InferMemSafety) {
-      Value *pop = I.getPointerOperand()->stripPointerCasts();
-      // -- successful load through a gep implies that the base
-      // -- address of the gep is not null
-      if (GetElementPtrInst *gep = dyn_cast<GetElementPtrInst>(pop)) {
-        Expr base = lookup(*gep->getPointerOperand());
-        if (base)
-          addCondSide(mk<GT>(base, zeroE));
-      }
-    }
-
     if (!m_sem.isTracked(I))
       return;
 
@@ -955,17 +943,6 @@ struct OpSemVisitor : public InstVisitor<OpSemVisitor>, OpSemBase {
   }
 
   void visitStoreInst(StoreInst &I) {
-    if (InferMemSafety) {
-      Value *pop = I.getPointerOperand()->stripPointerCasts();
-      // -- successful load through a gep implies that the base
-      // -- address of the gep is not null
-      if (GetElementPtrInst *gep = dyn_cast<GetElementPtrInst>(pop)) {
-        Expr base = lookup(*gep->getPointerOperand());
-        if (base)
-          addCondSide(mk<GT>(base, zeroE));
-      }
-    }
-
     if (!m_inMem || !m_outMem || !m_sem.isTracked(*I.getOperand(0)))
       return;
 
