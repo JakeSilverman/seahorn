@@ -892,9 +892,10 @@ struct OpSemVisitor : public InstVisitor<OpSemVisitor>, OpSemBase {
     if (!m_sem.isTracked(I))
       return;
 
-    // -- alloca always returns a non-zero address
+    // AMA wants object-local array indices. Give each stack object a
+    // canonical non-null base so bare pointer uses agree with GEP uses.
     Expr lhs = havoc(I);
-    side(mk<GT>(lhs, zeroE));
+    side(lhs, oneE);
   }
 
   // TODO: which is the right place to put these functions? I also need them in
@@ -1113,10 +1114,12 @@ void UfoOpSem::execPhi(SymStore &s, const BasicBlock &bb,
 Expr UfoOpSem::ptrArith(SymStore &s, GetElementPtrInst &gep) {
   Value &base = *gep.getPointerOperand();
   Value *root = base.stripPointerCasts();
+  // Local/global object roots use the same canonical non-null base as alloca.
+  // Formal arguments must keep the caller-provided pointer value, since a
+  // caller may pass an interior pointer such as p + k.
   Expr res =
-      (isa<Argument>(root) || isa<AllocaInst>(root) ||
-       isa<GlobalValue>(root) || isa<CallInst>(root))
-          ? mkTerm<expr::mpz_class>(0UL, m_efac)
+      (isa<AllocaInst>(root) || isa<GlobalValue>(root))
+          ? mkTerm<expr::mpz_class>(1UL, m_efac)
           : lookup(s, base);
   if (!res)
     return res;
