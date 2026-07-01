@@ -352,14 +352,14 @@ int main(int argc, char **argv) {
 
   pass_manager.add(seadsa::createRemovePtrToIntPass());
 
-  // XXX If not BMC and not BoogieOutput then we are in Horn mode
-  // XXX This needs to be cleaned up ...
-  if (!Bmc && !BoogieOutput)
-    // in CHC mode, rewrite all loops with constant trip count to make trip
-    // count symbolic This does not change the semantics (i.e., is exact), but
-    // hides the constants from CHC solver
-    // XXX enabled by default. Currently, no flag to disable
-    pass_manager.add(seahorn::createSymbolizeConstantLoopBoundsPass());
+  // Experiment fidelity patch:
+  // The original SeaHorn dev14 pipeline enables SymbolizeConstantLoopBounds
+  // by default in Horn mode. AMA/Duet experiments historically disabled this
+  // transformation because it hides concrete loop bounds from generated CHCs.
+  //
+  // Original code:
+  // if (!Bmc && !BoogieOutput)
+  //   pass_manager.add(seahorn::createSymbolizeConstantLoopBoundsPass());
 
   if (NondetInit)
     pass_manager.add(seahorn::createNondetInitPass());
